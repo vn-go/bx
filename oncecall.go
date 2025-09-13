@@ -26,7 +26,8 @@ func OnceCall[TService any, TResult any](fnName string, fn func() (TResult, erro
 	}
 
 	// key là reflect.Type, không cần build string -> tránh alloc
-	actual, _ := cacheOnceCall.LoadOrStore(serviceType, &initOnceCall[TResult]{})
+	key := serviceType.PkgPath() + "/" + serviceType.String() + "/" + fnName
+	actual, _ := cacheOnceCall.LoadOrStore(key, &initOnceCall[TResult]{})
 	onceCall := actual.(*initOnceCall[TResult])
 
 	onceCall.Once.Do(func() {
