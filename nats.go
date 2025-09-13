@@ -23,7 +23,7 @@ type NatsBus struct {
 	natsURL    string
 }
 
-func NewNatsBus(natsURL, queueGroup string) (*NatsBus, error) {
+func newNatsBus(natsURL, queueGroup string) (*NatsBus, error) {
 	logger := watermill.NewStdLogger(false, false)
 
 	pub, err := nats2.NewPublisher(nats2.PublisherConfig{

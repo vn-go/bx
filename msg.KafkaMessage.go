@@ -16,7 +16,7 @@ type KafkaMessageBus struct {
 	logger     watermill.LoggerAdapter
 }
 
-func NewKafkaMessageBus(brokers []string) (*KafkaMessageBus, error) {
+func newKafkaMessageBus(brokers []string) (*KafkaMessageBus, error) {
 	logger := watermill.NewStdLogger(false, false)
 
 	pub, err := kafka.NewPublisher(

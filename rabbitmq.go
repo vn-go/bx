@@ -101,7 +101,7 @@ func newPublisher(amqpURL, exchangeName, queueName string, logger watermill.Logg
 	return pub, err
 
 }
-func NewRabbitMQBus(amqpURL, exchangeName, queueName string) (*RabbitMQBus, error) {
+func newRabbitMQBus(amqpURL, exchangeName, queueName string) (*RabbitMQBus, error) {
 	if amqpURL == "" {
 		return nil, fmt.Errorf("amqpURL cannot be empty")
 	}

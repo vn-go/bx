@@ -12,7 +12,7 @@ type InMemoryBus struct {
 	subscribers map[string][]func(msg *message.Message) error
 }
 
-func NewInMemoryBus() *InMemoryBus {
+func newInMemoryBus() *InMemoryBus {
 	return &InMemoryBus{
 		subscribers: make(map[string][]func(msg *message.Message) error),
 	}
