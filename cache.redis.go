@@ -8,20 +8,20 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-type RedisCache struct {
+type redisCache struct {
 	client *redis.Client
 }
 
-func NewRedisCache(addr string, password string, db int) *RedisCache {
+func newRedisCache(addr string, password string, db int) *redisCache {
 	rdb := redis.NewClient(&redis.Options{
 		Addr:     addr,
 		Password: password,
 		DB:       db,
 	})
-	return &RedisCache{client: rdb}
+	return &redisCache{client: rdb}
 }
 
-func (c *RedisCache) Get(ctx context.Context, key string, target any) error {
+func (c *redisCache) Get(ctx context.Context, key string, target any) error {
 	val, err := c.client.Get(ctx, key).Bytes()
 	if err != nil {
 		return err
@@ -29,7 +29,7 @@ func (c *RedisCache) Get(ctx context.Context, key string, target any) error {
 	return json.Unmarshal(val, target)
 }
 
-func (c *RedisCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
+func (c *redisCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -37,15 +37,15 @@ func (c *RedisCache) Set(ctx context.Context, key string, value any, ttl time.Du
 	return c.client.Set(ctx, key, data, ttl).Err()
 }
 
-func (c *RedisCache) Delete(ctx context.Context, key string) error {
+func (c *redisCache) Delete(ctx context.Context, key string) error {
 	return c.client.Del(ctx, key).Err()
 }
 
-func (c *RedisCache) Exists(ctx context.Context, key string) (bool, error) {
+func (c *redisCache) Exists(ctx context.Context, key string) (bool, error) {
 	n, err := c.client.Exists(ctx, key).Result()
 	return n > 0, err
 }
 
-func (c *RedisCache) Close() error {
+func (c *redisCache) Close() error {
 	return c.client.Close()
 }

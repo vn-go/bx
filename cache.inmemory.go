@@ -8,20 +8,20 @@ import (
 	"time"
 )
 
-type InMemoryCache struct {
+type inMemoryCache struct {
 	mu    sync.RWMutex
 	store map[string][]byte
 	ttl   map[string]time.Time
 }
 
-func newInMemoryCache() *InMemoryCache {
-	return &InMemoryCache{
+func newInMemoryCache() *inMemoryCache {
+	return &inMemoryCache{
 		store: make(map[string][]byte),
 		ttl:   make(map[string]time.Time),
 	}
 }
 
-func (c *InMemoryCache) Get(ctx context.Context, key string, target any) error {
+func (c *inMemoryCache) Get(ctx context.Context, key string, target any) error {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
@@ -37,7 +37,7 @@ func (c *InMemoryCache) Get(ctx context.Context, key string, target any) error {
 	return json.Unmarshal(val, target)
 }
 
-func (c *InMemoryCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
+func (c *inMemoryCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
@@ -52,7 +52,7 @@ func (c *InMemoryCache) Set(ctx context.Context, key string, value any, ttl time
 	return nil
 }
 
-func (c *InMemoryCache) Delete(ctx context.Context, key string) error {
+func (c *inMemoryCache) Delete(ctx context.Context, key string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	delete(c.store, key)
@@ -60,7 +60,7 @@ func (c *InMemoryCache) Delete(ctx context.Context, key string) error {
 	return nil
 }
 
-func (c *InMemoryCache) Exists(ctx context.Context, key string) (bool, error) {
+func (c *inMemoryCache) Exists(ctx context.Context, key string) (bool, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	exp, ok := c.ttl[key]
@@ -71,7 +71,7 @@ func (c *InMemoryCache) Exists(ctx context.Context, key string) (bool, error) {
 	return exists, nil
 }
 
-func (c *InMemoryCache) Close() error {
+func (c *inMemoryCache) Close() error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.store = nil

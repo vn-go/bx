@@ -9,7 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-type RedisMessageBus struct {
+type redisMessageBus struct {
 	publisher  *redisstream.Publisher
 	subscriber *redisstream.Subscriber
 	logger     watermill.LoggerAdapter
@@ -42,7 +42,7 @@ func newRedisPublisher(redisAddr string, logger watermill.LoggerAdapter) (*redis
 	pub, err := redisstream.NewPublisher(config, logger)
 	return pub, err
 }
-func NewRedisMessageBus(redisAddr string, consumerGroup string) (*RedisMessageBus, error) {
+func NewRedisMessageBus(redisAddr string, consumerGroup string) (*redisMessageBus, error) {
 	logger := watermill.NewStdLogger(false, false)
 	pub, err := newRedisPublisher(redisAddr, logger)
 	if err != nil {
@@ -54,18 +54,18 @@ func NewRedisMessageBus(redisAddr string, consumerGroup string) (*RedisMessageBu
 		return nil, err
 	}
 
-	return &RedisMessageBus{
+	return &redisMessageBus{
 		publisher:  pub,
 		subscriber: sub,
 		logger:     logger,
 	}, nil
 }
 
-func (r *RedisMessageBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
+func (r *redisMessageBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
 	return r.publisher.Publish(topic, msg)
 }
 
-func (r *RedisMessageBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+func (r *redisMessageBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
 	messages, err := r.subscriber.Subscribe(ctx, topic)
 	if err != nil {
 		return err
@@ -83,7 +83,7 @@ func (r *RedisMessageBus) Subscribe(ctx context.Context, topic string, handler f
 	return nil
 }
 
-func (r *RedisMessageBus) Close() error {
+func (r *redisMessageBus) Close() error {
 	if err := r.publisher.Close(); err != nil {
 		return err
 	}

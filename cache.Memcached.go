@@ -8,17 +8,17 @@ import (
 	"github.com/bradfitz/gomemcache/memcache"
 )
 
-type MemCache struct {
+type memCache struct {
 	client *memcache.Client
 }
 
-func newMemCache(servers ...string) *MemCache {
-	return &MemCache{
+func newMemCache(servers ...string) *memCache {
+	return &memCache{
 		client: memcache.New(servers...),
 	}
 }
 
-func (c *MemCache) Get(ctx context.Context, key string, target any) error {
+func (c *memCache) Get(ctx context.Context, key string, target any) error {
 	item, err := c.client.Get(key)
 	if err != nil {
 		return err
@@ -26,7 +26,7 @@ func (c *MemCache) Get(ctx context.Context, key string, target any) error {
 	return json.Unmarshal(item.Value, target)
 }
 
-func (c *MemCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
+func (c *memCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -38,11 +38,11 @@ func (c *MemCache) Set(ctx context.Context, key string, value any, ttl time.Dura
 	})
 }
 
-func (c *MemCache) Delete(ctx context.Context, key string) error {
+func (c *memCache) Delete(ctx context.Context, key string) error {
 	return c.client.Delete(key)
 }
 
-func (c *MemCache) Exists(ctx context.Context, key string) (bool, error) {
+func (c *memCache) Exists(ctx context.Context, key string) (bool, error) {
 	_, err := c.client.Get(key)
 	if err == memcache.ErrCacheMiss {
 		return false, nil
@@ -50,6 +50,6 @@ func (c *MemCache) Exists(ctx context.Context, key string) (bool, error) {
 	return err == nil, err
 }
 
-func (c *MemCache) Close() error {
+func (c *memCache) Close() error {
 	return nil // gomemcache không có Close
 }

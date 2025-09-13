@@ -22,7 +22,7 @@ import (
 // ////////////////////////////////////////////////////////
 // RabbitMQ implementation
 // ////////////////////////////////////////////////////////
-type RabbitMQBus struct {
+type rabbitMQBus struct {
 	publisher  *amqp.Publisher
 	subscriber *amqp.Subscriber
 }
@@ -101,7 +101,7 @@ func newPublisher(amqpURL, exchangeName, queueName string, logger watermill.Logg
 	return pub, err
 
 }
-func newRabbitMQBus(amqpURL, exchangeName, queueName string) (*RabbitMQBus, error) {
+func newRabbitMQBus(amqpURL, exchangeName, queueName string) (*rabbitMQBus, error) {
 	if amqpURL == "" {
 		return nil, fmt.Errorf("amqpURL cannot be empty")
 	}
@@ -124,17 +124,17 @@ func newRabbitMQBus(amqpURL, exchangeName, queueName string) (*RabbitMQBus, erro
 		return nil, fmt.Errorf("failed to create subscriber: %w", err)
 	}
 
-	return &RabbitMQBus{
+	return &rabbitMQBus{
 		publisher:  pub,
 		subscriber: sub,
 	}, nil
 }
 
-func (b *RabbitMQBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
+func (b *rabbitMQBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
 	return b.publisher.Publish(topic, msg)
 }
 
-func (b *RabbitMQBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+func (b *rabbitMQBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
 	msgs, err := b.subscriber.Subscribe(ctx, topic)
 	if err != nil {
 		return err
@@ -156,7 +156,7 @@ func (b *RabbitMQBus) Subscribe(ctx context.Context, topic string, handler func(
 	return nil
 }
 
-func (b *RabbitMQBus) Close() error {
+func (b *rabbitMQBus) Close() error {
 	if err := b.publisher.Close(); err != nil {
 		return err
 	}

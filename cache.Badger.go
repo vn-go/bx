@@ -9,20 +9,20 @@ import (
 	"github.com/dgraph-io/badger/v4"
 )
 
-type BadgerCache struct {
+type badgerCache struct {
 	db *badger.DB
 }
 
-func newBadgerCache(path string) (*BadgerCache, error) {
+func newBadgerCache(path string) (*badgerCache, error) {
 	opts := badger.DefaultOptions(path).WithLogger(nil)
 	db, err := badger.Open(opts)
 	if err != nil {
 		return nil, err
 	}
-	return &BadgerCache{db: db}, nil
+	return &badgerCache{db: db}, nil
 }
 
-func (c *BadgerCache) Get(ctx context.Context, key string, target any) error {
+func (c *badgerCache) Get(ctx context.Context, key string, target any) error {
 	return c.db.View(func(txn *badger.Txn) error {
 		item, err := txn.Get([]byte(key))
 		if err != nil {
@@ -36,7 +36,7 @@ func (c *BadgerCache) Get(ctx context.Context, key string, target any) error {
 	})
 }
 
-func (c *BadgerCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
+func (c *badgerCache) Set(ctx context.Context, key string, value any, ttl time.Duration) error {
 	data, err := json.Marshal(value)
 	if err != nil {
 		return err
@@ -50,13 +50,13 @@ func (c *BadgerCache) Set(ctx context.Context, key string, value any, ttl time.D
 	})
 }
 
-func (c *BadgerCache) Delete(ctx context.Context, key string) error {
+func (c *badgerCache) Delete(ctx context.Context, key string) error {
 	return c.db.Update(func(txn *badger.Txn) error {
 		return txn.Delete([]byte(key))
 	})
 }
 
-func (c *BadgerCache) Exists(ctx context.Context, key string) (bool, error) {
+func (c *badgerCache) Exists(ctx context.Context, key string) (bool, error) {
 	err := c.db.View(func(txn *badger.Txn) error {
 		_, err := txn.Get([]byte(key))
 		return err
@@ -67,6 +67,6 @@ func (c *BadgerCache) Exists(ctx context.Context, key string) (bool, error) {
 	return err == nil, err
 }
 
-func (c *BadgerCache) Close() error {
+func (c *badgerCache) Close() error {
 	return c.db.Close()
 }

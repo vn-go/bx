@@ -17,13 +17,13 @@ import (
 // ////////////////////////////////////////////////////////
 // NATS implementation
 // ////////////////////////////////////////////////////////
-type NatsBus struct {
+type natsBus struct {
 	publisher  *nats2.Publisher
 	subscriber *nats2.Subscriber
 	natsURL    string
 }
 
-func newNatsBus(natsURL, queueGroup string) (*NatsBus, error) {
+func newNatsBus(natsURL, queueGroup string) (*natsBus, error) {
 	logger := watermill.NewStdLogger(false, false)
 
 	pub, err := nats2.NewPublisher(nats2.PublisherConfig{
@@ -48,14 +48,14 @@ func newNatsBus(natsURL, queueGroup string) (*NatsBus, error) {
 		return nil, err
 	}
 
-	return &NatsBus{
+	return &natsBus{
 		publisher:  pub,
 		subscriber: sub,
 		natsURL:    natsURL,
 	}, nil
 }
 
-func (b *NatsBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
+func (b *natsBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
 	return b.publisher.Publish(topic, msg)
 }
 
@@ -73,7 +73,7 @@ func streamNameFromTopic(topic string) string {
 	}
 	return "DEFAULT_STREAM"
 }
-func (b *NatsBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+func (b *natsBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
 	// Đảm bảo stream tồn tại trước khi subscribe
 	streamName := streamNameFromTopic(topic)
 	subject := topic
@@ -101,7 +101,7 @@ func (b *NatsBus) Subscribe(ctx context.Context, topic string, handler func(msg 
 	}()
 	return nil
 }
-func (b *NatsBus) Close() error {
+func (b *natsBus) Close() error {
 	if err := b.publisher.Close(); err != nil {
 		return err
 	}

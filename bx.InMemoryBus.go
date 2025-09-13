@@ -7,18 +7,18 @@ import (
 	"github.com/ThreeDotsLabs/watermill/message"
 )
 
-type InMemoryBus struct {
+type inMemoryBus struct {
 	mu          sync.RWMutex
 	subscribers map[string][]func(msg *message.Message) error
 }
 
-func newInMemoryBus() *InMemoryBus {
-	return &InMemoryBus{
+func newInMemoryBus() *inMemoryBus {
+	return &inMemoryBus{
 		subscribers: make(map[string][]func(msg *message.Message) error),
 	}
 }
 
-func (b *InMemoryBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
+func (b *inMemoryBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
 	b.mu.RLock()
 	handlers := b.subscribers[topic]
 	b.mu.RUnlock()
@@ -32,14 +32,14 @@ func (b *InMemoryBus) Publish(ctx context.Context, topic string, msg *message.Me
 	return nil
 }
 
-func (b *InMemoryBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+func (b *inMemoryBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.subscribers[topic] = append(b.subscribers[topic], handler)
 	return nil
 }
 
-func (b *InMemoryBus) Close() error {
+func (b *inMemoryBus) Close() error {
 	// Không cần làm gì vì in-memory
 	return nil
 }
