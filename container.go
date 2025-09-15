@@ -31,6 +31,26 @@ func findNewFunc(typ reflect.Type) (reflect.Method, bool) {
 	}
 	return reflect.Method{}, false
 }
+func (c *Container[T]) NewAndSetValue(fn func(c *T) error) (*T, error) {
+	typ := reflect.TypeFor[T]()
+
+	if fnVal, ok := findNewFunc(typ); ok {
+
+		cVal := reflect.New(reflect.TypeFor[T]())
+
+		fnVal.Func.Call([]reflect.Value{cVal})
+		err := fn(cVal.Interface().(*T))
+		if err != nil {
+			return zeroOf[*T](), err
+		}
+		return cVal.Interface().(*T), nil
+
+	} else {
+		return zeroOf[*T](), fmt.Errorf("func(*%s) New() was not found", typ.String())
+
+	}
+
+}
 
 // var injectPkgPath string = reflect.TypeFor[Inject[any]]().PkgPath()
 // var injectPrefixName string = strings.Split(reflect.TypeFor[Inject[any]]().Name(), "[")[0] + "["

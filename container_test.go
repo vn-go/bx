@@ -44,6 +44,7 @@ type CoreService struct {
 	userRepo        Depen[UserRepo, CoreService]
 	userRepoOnce    Once[UserRepo, CoreService]
 	userRepoOnlyOne OnlyOnce[UserRepo]
+	Code            string
 	//userRepo2 Inject[UserRepo]
 }
 
@@ -75,9 +76,15 @@ func TestConatiner(t *testing.T) {
 	//x1 := (&CoreService{}).Get()
 	// cc := (&CoreService{}).Get()
 	x, y := (&CoreService{}).Get().userRepo.Get()
+	c, _ := (&CoreService{}).NewAndSetValue(func(c *CoreService) error {
+		c.Code = "AAA"
+		return nil
+	})
+	x1, _ := c.userRepoOnce.Get()
+	x2, _ := (&CoreService{}).userRepoOnce.Get()
 	assert.NoError(t, y)
 	t.Log(x)
-	//assert.Same(t, x1, x2)
+	assert.Same(t, x1, x2)
 
 }
 func BenchmarkContainer(t *testing.B) {
@@ -99,5 +106,34 @@ func BenchmarkContainer(t *testing.B) {
 
 		}
 	})
+	t.Run("New Container", func(t *testing.B) {
+		for i := 0; i < t.N; i++ {
+			c, _ := (&CoreService{}).NewAndSetValue(func(c *CoreService) error {
+				c.Code = "AAA"
+				return nil
+			})
+			c.Get().userRepo.Get()
 
+		}
+	})
+	t.Run("New Container and onlyone", func(t *testing.B) {
+		for i := 0; i < t.N; i++ {
+			c, _ := (&CoreService{}).NewAndSetValue(func(c *CoreService) error {
+				c.Code = "AAA"
+				return nil
+			})
+			c.Get().userRepoOnlyOne.Get()
+
+		}
+	})
+	t.Run("New Container and onlyone 2", func(t *testing.B) {
+		for i := 0; i < t.N; i++ {
+			c, _ := (&CoreService{}).NewAndSetValue(func(c *CoreService) error {
+
+				return nil
+			})
+			c.Get().userRepoOnce.Get()
+
+		}
+	})
 }
