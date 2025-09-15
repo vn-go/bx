@@ -29,3 +29,9 @@ git commit -m "release"
 git tag -a v1.0.4 -m "release"
 git push origin v1.0.4
 git push origin --tags
+---
+git add .
+git commit -m "release"
+git tag -a v1.0.5 -m "release"
+git push origin v1.0.5
+git push origin --tags

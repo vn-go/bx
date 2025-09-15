@@ -1,0 +1,68 @@
+Running tool: C:\Golang\bin\go.exe test -benchmem -run=^$ -bench ^BenchmarkCreate$ github.com/vn-go/bx
+
+goos: windows
+goarch: amd64
+pkg: github.com/vn-go/bx
+cpu: 12th Gen Intel(R) Core(TM) i7-12650H
+BenchmarkCreate/NewOnce-16         	31033010	        32.41 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCreate/New-16             	 3265238	       363.4 ns/op	     256 B/op	       7 allocs/op
+PASS
+ok  	github.com/vn-go/bx	2.629s
+
+
+Running tool: C:\Golang\bin\go.exe test -benchmem -run=^$ -bench ^BenchmarkCreate$ github.com/vn-go/bx
+
+goos: windows
+goarch: amd64
+pkg: github.com/vn-go/bx
+cpu: 12th Gen Intel(R) Core(TM) i7-12650H
+BenchmarkCreate/NewOnce-16         	31714065	        33.35 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCreate/New-16             	 2102941	       578.6 ns/op	     344 B/op	      10 allocs/op
+PASS
+ok  	github.com/vn-go/bx	2.914s
+
+Running tool: C:\Golang\bin\go.exe test -benchmem -run=^$ -bench ^BenchmarkCreate$ github.com/vn-go/bx
+
+goos: windows
+goarch: amd64
+pkg: github.com/vn-go/bx
+cpu: 12th Gen Intel(R) Core(TM) i7-12650H
+BenchmarkCreate/NewOnce-16         	35693995	        34.07 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCreate/New-16             	 2098502	       573.3 ns/op	     344 B/op	      10 allocs/op
+PASS
+ok  	github.com/vn-go/bx	3.055s
+
+
+Running tool: C:\Golang\bin\go.exe test -benchmem -run=^$ -bench ^BenchmarkCreate$ github.com/vn-go/bx
+
+goos: windows
+goarch: amd64
+pkg: github.com/vn-go/bx
+cpu: 12th Gen Intel(R) Core(TM) i7-12650H
+BenchmarkCreate/NewOnce-16         	34610757	        32.94 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCreate/New-16             	 2545362	       469.4 ns/op	     200 B/op	       7 allocs/op
+PASS
+ok  	github.com/vn-go/bx	2.872s
+
+
+Running tool: C:\Golang\bin\go.exe test -benchmem -run=^$ -bench ^BenchmarkCreate$ github.com/vn-go/bx
+
+goos: windows
+goarch: amd64
+pkg: github.com/vn-go/bx
+cpu: 12th Gen Intel(R) Core(TM) i7-12650H
+BenchmarkCreate/NewOnce-16         	36044262	        32.01 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCreate/New-16             	 2782087	       418.7 ns/op	     136 B/op	       5 allocs/op
+PASS
+ok  	github.com/vn-go/bx	2.815s
+
+Running tool: C:\Golang\bin\go.exe test -benchmem -run=^$ -bench ^BenchmarkCreate$ github.com/vn-go/bx
+
+goos: windows
+goarch: amd64
+pkg: github.com/vn-go/bx
+cpu: 12th Gen Intel(R) Core(TM) i7-12650H
+BenchmarkCreate/NewOnce-16         	35551447	        31.83 ns/op	      64 B/op	       1 allocs/op
+BenchmarkCreate/New-16             	 2578393	       469.3 ns/op	     200 B/op	       6 allocs/op
+PASS
+ok  	github.com/vn-go/bx	2.874s
