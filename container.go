@@ -18,21 +18,56 @@ type Container[T any] struct {
 	Error error
 }
 
-//var cacheContainer map[reflect.Type]reflect.Type = map[reflect.Type]reflect.Type{}
+type initFindNewFunc struct {
+	val   reflect.Method
+	found bool
+	once  sync.Once
+}
+
+var cacheInitFindNewFunc sync.Map
+var mapTypeAndNewFn map[reflect.Type]reflect.Method = map[reflect.Type]reflect.Method{}
 
 func findNewFunc(typ reflect.Type) (reflect.Method, bool) {
-	if typ.Kind() != reflect.Ptr {
-		typ = reflect.PointerTo(typ)
+	t := typ
+	if t.Kind() == reflect.Ptr {
+		t = t.Elem()
 	}
-	for i := 0; i < typ.NumMethod(); i++ {
-		if typ.Method(i).Name == "New" {
-			return typ.Method(i), true
+	if r, ok := mapTypeAndNewFn[t]; ok {
+		return r, true
+	}
+	actually, _ := cacheInitFindNewFunc.LoadOrStore(t, &initFindNewFunc{})
+	init := actually.(*initFindNewFunc)
+	init.once.Do(func() {
+		if typ.Kind() != reflect.Ptr {
+			typ = reflect.PointerTo(typ)
 		}
-	}
-	return reflect.Method{}, false
+		for i := 0; i < typ.NumMethod(); i++ {
+			if typ.Method(i).Name == "New" {
+				init.found = true
+				init.val = typ.Method(i)
+				mapTypeAndNewFn[t] = init.val
+				return
+			}
+		}
+		init.found = false
+
+	})
+	return init.val, init.found
+
 }
 func (c *Container[T]) NewAndSetValue(fn func(c *T) error) (*T, error) {
 	typ := reflect.TypeFor[T]()
+
+	if fnVal, ok := mapTypeAndNewFn[typ]; ok {
+		cVal := reflect.New(reflect.TypeFor[T]())
+
+		fnVal.Func.Call([]reflect.Value{cVal})
+		err := fn(cVal.Interface().(*T))
+		if err != nil {
+			return zeroOf[*T](), err
+		}
+		return cVal.Interface().(*T), nil
+	}
 
 	if fnVal, ok := findNewFunc(typ); ok {
 
@@ -51,9 +86,6 @@ func (c *Container[T]) NewAndSetValue(fn func(c *T) error) (*T, error) {
 	}
 
 }
-
-// var injectPkgPath string = reflect.TypeFor[Inject[any]]().PkgPath()
-// var injectPrefixName string = strings.Split(reflect.TypeFor[Inject[any]]().Name(), "[")[0] + "["
 
 func (c *Container[T]) Get() *T {
 	typ := reflect.TypeFor[T]()
@@ -79,31 +111,22 @@ func (c *Container[T]) Get() *T {
 
 type Depen[T any, TContainer any] struct {
 }
+type depKey struct {
+	typ, container reflect.Type
+}
 
-var cacheDepenInit map[string]reflect.Value = map[string]reflect.Value{}
+var cacheDepenInit map[depKey]reflect.Value = map[depKey]reflect.Value{}
 
 func (d *Depen[T, TContainer]) Resolve(fn func() (T, error)) {
-	typ := reflect.TypeFor[T]()
-	if typ.Kind() == reflect.Ptr {
-		typ = typ.Elem()
-	}
-	typContainer := reflect.TypeFor[TContainer]()
-	key := fmt.Sprintf("%s.%s@%s.%s", typ.PkgPath(), typ.String(), typContainer.PkgPath(), typContainer.String())
-	cacheDepenInit[key] = reflect.ValueOf(fn)
+
+	cacheDepenInit[depKey{typ: reflect.TypeFor[T](), container: reflect.TypeFor[TContainer]()}] = reflect.ValueOf(fn)
 
 }
 func zeroOf[T any]() (t T) {
 	return // tự động trả về zero value của T
 }
 func (d *Depen[T, TContainer]) Get() (T, error) {
-	typ := reflect.TypeFor[T]()
-	if typ.Kind() == reflect.Ptr {
-		typ = typ.Elem()
-	}
-	typContainer := reflect.TypeFor[TContainer]()
-	key := fmt.Sprintf("%s.%s@%s.%s", typ.PkgPath(), typ.String(), typContainer.PkgPath(), typContainer.String())
-	if fn, ok := cacheDepenInit[key]; ok {
-		//containerVal := reflect.ValueOf((&Container[TContainer]{}).Get())
+	if fn, ok := cacheDepenInit[depKey{typ: reflect.TypeFor[T](), container: reflect.TypeFor[TContainer]()}]; ok {
 		ret := fn.Call([]reflect.Value{})
 		if ret[1].Interface() != nil {
 			return zeroOf[T](), ret[1].Interface().(error)
@@ -112,23 +135,18 @@ func (d *Depen[T, TContainer]) Get() (T, error) {
 		}
 
 	} else {
-		return zeroOf[T](), fmt.Errorf("can not init %s,please call %s.Resolve in %s.New", typ.String(), typ.String(), typContainer.String())
+		return zeroOf[T](), fmt.Errorf("can not init %s,please call %s.Resolve in %s.New", reflect.TypeFor[TContainer]().String(), reflect.TypeFor[T]().String(), reflect.TypeFor[TContainer]().String())
 	}
 }
 
 type Once[T any, TContainer any] struct {
 }
 
-var cacheOnceInit map[string]reflect.Value = map[string]reflect.Value{}
+var cacheOnceInit map[depKey]reflect.Value = map[depKey]reflect.Value{}
 
 func (d *Once[T, TContainer]) Resolve(fn func() (T, error)) {
-	typ := reflect.TypeFor[T]()
-	if typ.Kind() == reflect.Ptr {
-		typ = typ.Elem()
-	}
-	typContainer := reflect.TypeFor[TContainer]()
-	key := fmt.Sprintf("%s.%s@%s.%s", typ.PkgPath(), typ.String(), typContainer.PkgPath(), typContainer.String())
-	cacheOnceInit[key] = reflect.ValueOf(fn)
+
+	cacheOnceInit[depKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}] = reflect.ValueOf(fn)
 
 }
 
@@ -139,7 +157,7 @@ type initOnceGet[T any] struct {
 }
 
 var cacheInitOnceGet sync.Map
-var mapOnceInstance map[string]reflect.Value = map[string]reflect.Value{}
+var mapOnceInstance map[depKey]reflect.Value = map[depKey]reflect.Value{}
 
 func (d *Once[T, TContainer]) Get() (T, error) {
 	typ := reflect.TypeFor[T]()
@@ -147,8 +165,8 @@ func (d *Once[T, TContainer]) Get() (T, error) {
 		typ = typ.Elem()
 	}
 	typContainer := reflect.TypeFor[TContainer]()
-	key := fmt.Sprintf("%s.%s@%s.%s", typ.PkgPath(), typ.String(), typContainer.PkgPath(), typContainer.String())
-	if ret, ok := mapOnceInstance[key]; ok {
+	key := depKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}
+	if ret, ok := mapOnceInstance[depKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}]; ok {
 		return ret.Interface().(T), nil
 	}
 	actually, _ := cacheInitOnceGet.LoadOrStore(key, &initOnceGet[T]{})
