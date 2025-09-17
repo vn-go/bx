@@ -117,9 +117,19 @@ type depKey struct {
 
 var cacheDepenInit map[depKey]reflect.Value = map[depKey]reflect.Value{}
 
-func (d *Depen[T, TContainer]) Resolve(fn func() (T, error)) {
+type initResolveDepen struct {
+	once sync.Once
+}
 
-	cacheDepenInit[depKey{typ: reflect.TypeFor[T](), container: reflect.TypeFor[TContainer]()}] = reflect.ValueOf(fn)
+var cacheInitResolveDepen sync.Map
+
+func (d *Depen[T, TContainer]) Resolve(fn func() (T, error)) {
+	key := depKey{typ: reflect.TypeFor[T](), container: reflect.TypeFor[TContainer]()}
+	a, _ := cacheInitResolveDepen.LoadOrStore(key, &initResolveDepen{})
+	i := a.(*initResolveDepen)
+	i.once.Do(func() {
+		cacheDepenInit[key] = reflect.ValueOf(fn)
+	})
 
 }
 func zeroOf[T any]() (t T) {
@@ -142,11 +152,25 @@ func (d *Depen[T, TContainer]) Get() (T, error) {
 type Once[T any, TContainer any] struct {
 }
 
-var cacheOnceInit map[depKey]reflect.Value = map[depKey]reflect.Value{}
+var cacheOnceInit map[onceKey]reflect.Value = map[onceKey]reflect.Value{}
+
+type onceKey struct {
+	typ, container reflect.Type
+}
+type intOnceResolve struct {
+	once sync.Once
+}
+
+var cacheIntOnceResolve sync.Map
 
 func (d *Once[T, TContainer]) Resolve(fn func() (T, error)) {
 
-	cacheOnceInit[depKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}] = reflect.ValueOf(fn)
+	key := onceKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}
+	a, _ := cacheIntOnceResolve.LoadOrStore(key, &intOnceResolve{})
+	i := a.(*intOnceResolve)
+	i.once.Do(func() {
+		cacheOnceInit[key] = reflect.ValueOf(fn)
+	})
 
 }
 
@@ -157,7 +181,7 @@ type initOnceGet[T any] struct {
 }
 
 var cacheInitOnceGet sync.Map
-var mapOnceInstance map[depKey]reflect.Value = map[depKey]reflect.Value{}
+var mapOnceInstance map[onceKey]reflect.Value = map[onceKey]reflect.Value{}
 
 func (d *Once[T, TContainer]) Get() (T, error) {
 	typ := reflect.TypeFor[T]()
@@ -165,8 +189,8 @@ func (d *Once[T, TContainer]) Get() (T, error) {
 		typ = typ.Elem()
 	}
 	typContainer := reflect.TypeFor[TContainer]()
-	key := depKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}
-	if ret, ok := mapOnceInstance[depKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}]; ok {
+	key := onceKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}
+	if ret, ok := mapOnceInstance[onceKey{typ: reflect.TypeFor[TContainer](), container: reflect.TypeFor[T]()}]; ok {
 		return ret.Interface().(T), nil
 	}
 	actually, _ := cacheInitOnceGet.LoadOrStore(key, &initOnceGet[T]{})
