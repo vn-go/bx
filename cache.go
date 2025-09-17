@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-type cache interface {
+type Cache interface {
 	Get(ctx context.Context, key string, target any) error
 	Set(ctx context.Context, key string, value any, ttl time.Duration) error
 	Delete(ctx context.Context, key string) error
@@ -18,17 +18,17 @@ type cache interface {
 type cacheType struct {
 }
 
-var Cache = &cacheType{}
+var Cacher = &cacheType{}
 
 type initCache struct {
-	val  cache
+	val  Cache
 	err  error
 	once sync.Once
 }
 
 var cacheInitCache sync.Map
 
-func (c *cacheType) NewBadgerCache(path string) (cache, error) {
+func (c *cacheType) NewBadgerCache(path string) (Cache, error) {
 	actully, _ := cacheInitCache.LoadOrStore("newBadgerCache/"+path, &initCache{})
 	init := actully.(*initCache)
 	init.once.Do(func() {
@@ -36,7 +36,7 @@ func (c *cacheType) NewBadgerCache(path string) (cache, error) {
 	})
 	return init.val, init.err
 }
-func (c *cacheType) NewInMemoryCache() cache {
+func (c *cacheType) NewInMemoryCache() Cache {
 	actully, _ := cacheInitCache.LoadOrStore("NewInMemoryCache/", &initCache{})
 	init := actully.(*initCache)
 	init.once.Do(func() {
@@ -44,7 +44,7 @@ func (c *cacheType) NewInMemoryCache() cache {
 	})
 	return init.val
 }
-func (c *cacheType) NewMemCache(servers ...string) cache {
+func (c *cacheType) NewMemCache(servers ...string) Cache {
 	actully, _ := cacheInitCache.LoadOrStore("NewMemCache/"+strings.Join(servers, ","), &initCache{})
 	init := actully.(*initCache)
 	init.once.Do(func() {
@@ -52,7 +52,7 @@ func (c *cacheType) NewMemCache(servers ...string) cache {
 	})
 	return init.val
 }
-func (c *cacheType) NewRedisCache(addr string, password string, db int) cache {
+func (c *cacheType) NewRedisCache(addr string, password string, db int) Cache {
 	actully, _ := cacheInitCache.LoadOrStore("NewRedisCache/"+addr+"/"+password+fmt.Sprintf("%d", db), &initCache{})
 	init := actully.(*initCache)
 	init.once.Do(func() {
