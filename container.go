@@ -224,16 +224,6 @@ type OnlyOnce[T any] struct {
 
 var mapOnlyOnceFn map[reflect.Type]reflect.Value = map[reflect.Type]reflect.Value{}
 
-func (d *OnlyOnce[T]) Resolve(fn func() (T, error)) {
-	typ := reflect.TypeFor[T]()
-	if typ.Kind() == reflect.Ptr {
-		typ = typ.Elem()
-	}
-
-	mapOnlyOnceFn[typ] = reflect.ValueOf(fn)
-
-}
-
 type initOnlyOne struct {
 	val  any
 	err  error
@@ -270,5 +260,24 @@ func (d *OnlyOnce[T]) Get() (T, error) {
 		return zeroOf[T](), init.err
 	}
 	return init.val.(T), init.err
+
+}
+
+type initOnlyResolve struct {
+	once sync.Once
+}
+
+var cacheInitOnlyResolve sync.Map
+
+func (d *OnlyOnce[T]) Resolve(fn func() (T, error)) {
+	a, _ := cacheInitOnlyResolve.LoadOrStore(reflect.TypeFor[T](), &initOnlyResolve{})
+	i := a.(*initOnlyResolve)
+	i.once.Do(func() {
+		typ := reflect.TypeFor[T]()
+		if typ.Kind() == reflect.Ptr {
+			typ = typ.Elem()
+		}
+		mapOnlyOnceFn[typ] = reflect.ValueOf(fn)
+	})
 
 }
