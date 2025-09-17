@@ -17,6 +17,10 @@ type initOnceCall[T any] struct {
 }
 
 var cacheOnceCall sync.Map // map[reflect.Type]*initOnceCall[T]
+type oneCallKey struct {
+	serviceType reflect.Type
+	funcName    string
+}
 
 func OnceCall[TService any, TResult any](fnName string, fn func() (TResult, error)) (TResult, error) {
 	serviceType := reflect.TypeFor[TService]()
@@ -26,7 +30,10 @@ func OnceCall[TService any, TResult any](fnName string, fn func() (TResult, erro
 	}
 
 	// key là reflect.Type, không cần build string -> tránh alloc
-	key := serviceType.PkgPath() + "/" + serviceType.String() + "/" + fnName
+	key := oneCallKey{
+		serviceType: serviceType,
+		funcName:    fnName,
+	}
 	actual, _ := cacheOnceCall.LoadOrStore(key, &initOnceCall[TResult]{})
 	onceCall := actual.(*initOnceCall[TResult])
 
