@@ -7,6 +7,7 @@ import (
 )
 
 type ServiceA struct {
+	c IServiceC
 }
 
 func (a *ServiceA) New() *ServiceA {
@@ -14,7 +15,7 @@ func (a *ServiceA) New() *ServiceA {
 }
 
 type ServiceB struct {
-	a ServiceA
+	a IServiceA
 }
 
 func GetName() string {
@@ -49,5 +50,51 @@ func BenchmarkCallNewService(t *testing.B) {
 			(&ServiceB{}).New(*(&ServiceA{}).New())
 		}
 	})
+
+}
+
+type IServiceB interface {
+}
+
+type IServiceA interface {
+}
+type IServiceC interface {
+}
+type ServiceC struct{}
+
+func NewServiceA(c IServiceC) IServiceA {
+	return &ServiceA{
+		c: c,
+	}
+}
+func TestNewIns(t *testing.T) {
+
+	ret := ServiceBuidler[IServiceB](
+		NewServiceA,
+		func() IServiceC {
+			return &ServiceC{}
+		},
+	).Resovle(func(a IServiceA) IServiceB {
+		return &ServiceB{
+			a: a,
+		}
+	})
+	assert.NotNil(t, ret)
+
+}
+func BenchmarkNewIn(b *testing.B) {
+	for i := 0; i < b.N; i++ {
+		ServiceBuidler[IServiceB](
+			NewServiceA,
+			func() IServiceC {
+				return &ServiceC{}
+			},
+		).Resovle(func(a IServiceA) any {
+			return &ServiceB{
+				a: a,
+			}
+		})
+
+	}
 
 }

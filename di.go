@@ -101,3 +101,7 @@ func NewServiceOnce[T any]() (*T, error) {
 	})
 	return i.val, i.err
 }
+func NewIns[T any](fn func() (T, error)) (T, error) {
+	return fn()
+
+}
