@@ -1,13 +1,13 @@
 package bx
 
 import (
+	"errors"
 	"fmt"
 	"reflect"
 	"sync"
 )
 
 type builder[T any] struct {
-	valMap map[reflect.Type]reflect.Value
 }
 type initSvcBuidler[T any] struct {
 	val  *builder[T]
@@ -20,22 +20,8 @@ func ServiceBuidler[T any](constructor ...any) *builder[T] {
 	a, _ := cacheSvcBuidler.LoadOrStore(reflect.TypeFor[T](), &initSvcBuidler[T]{})
 	init := a.(*initSvcBuidler[T])
 	init.once.Do(func() {
-		ret := &builder[T]{
-			valMap: map[reflect.Type]reflect.Value{},
-		}
-
-		for i, c := range constructor {
-			cv := reflect.ValueOf(c)
-			if cv.Kind() != reflect.Func {
-
-				ret.valMap[cv.Type()] = cv
-			} else {
-				if cv.Type().NumOut() == 0 {
-					panic(fmt.Sprintf("arg[%d] must return value", i))
-				}
-				ret.valMap[cv.Type().Out(0)] = cv
-			}
-		}
+		ret := &builder[T]{}
+		Provider(constructor)
 		init.val = ret
 	})
 	return init.val
@@ -45,14 +31,14 @@ func (b *builder[T]) Resovle(fn any) T {
 	if fnVale.Kind() != reflect.Func {
 		panic("arg mus be func")
 	}
-	r, e := b.resovle(fnVale)
+	r, e := resovleConstructor(fnVale)
 	if e != nil {
 		panic(e)
 	}
 	return r.Interface().(T)
 
 }
-func (b *builder[T]) resovle(fnVal reflect.Value) (reflect.Value, error) {
+func resovleConstructor(fnVal reflect.Value) (reflect.Value, error) {
 
 	if fnVal.Kind() != reflect.Func {
 		return fnVal, nil
@@ -60,8 +46,8 @@ func (b *builder[T]) resovle(fnVal reflect.Value) (reflect.Value, error) {
 	args := make([]reflect.Value, fnVal.Type().NumIn())
 	for i := 0; i < fnVal.Type().NumIn(); i++ {
 
-		if fv, ok := b.valMap[fnVal.Type().In(i)]; ok {
-			val, err := b.resovle(fv)
+		if fv, ok := getConstructor(fnVal.Type().In(i)); ok {
+			val, err := resovleConstructor(fv)
 			if err != nil {
 				return reflect.Value{}, err
 			}
@@ -83,4 +69,61 @@ func (b *builder[T]) resovle(fnVal reflect.Value) (reflect.Value, error) {
 		}
 	}
 
+}
+
+var injectorMap sync.Map
+
+type initAddConstructor struct {
+	once sync.Once
+	val  reflect.Value
+}
+
+var cacheInitAddConstructor sync.Map
+
+func addConstructor(constructor any) error {
+	cv := reflect.ValueOf(constructor)
+	var typ reflect.Type
+	if cv.Kind() != reflect.Func {
+		typ = cv.Type()
+
+	} else {
+		if cv.Type().NumOut() == 0 {
+			return errors.New("constructor func mus return value")
+
+		}
+		typ = cv.Type().Out(0)
+	}
+	a, _ := cacheInitAddConstructor.LoadOrStore(typ, &initAddConstructor{})
+	i := a.(*initAddConstructor)
+	i.once.Do(func() {
+		i.val = cv
+	})
+	return nil
+
+}
+
+func getConstructor(typ reflect.Type) (reflect.Value, bool) {
+	if val, ok := cacheInitAddConstructor.Load(typ); ok {
+		return val.(*initAddConstructor).val, true
+	} else {
+		return reflect.Value{}, false
+	}
+}
+func Provider(constructors ...any) {
+	for i, x := range constructors {
+		if err := addConstructor(x); err != nil {
+			panic(fmt.Sprintf("arg %d err:%s", i, err.Error()))
+		}
+	}
+}
+func GetService[T any]() T {
+	if retFn, ok := getConstructor(reflect.TypeFor[T]()); ok {
+		ret, err := resovleConstructor(retFn)
+		if err != nil {
+			panic(err)
+		}
+		return ret.Interface().(T)
+	} else {
+		panic(fmt.Sprintf("constructor of %s was not provide", reflect.TypeFor[T]().String()))
+	}
 }
