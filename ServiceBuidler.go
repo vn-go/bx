@@ -21,7 +21,7 @@ func ServiceBuidler[T any](constructor ...any) *builder[T] {
 	init := a.(*initSvcBuidler[T])
 	init.once.Do(func() {
 		ret := &builder[T]{}
-		Provider(constructor)
+		Provider(constructor...)
 		init.val = ret
 	})
 	return init.val
@@ -29,7 +29,7 @@ func ServiceBuidler[T any](constructor ...any) *builder[T] {
 func (b *builder[T]) Resovle(fn any) T {
 	fnVale := reflect.ValueOf(fn)
 	if fnVale.Kind() != reflect.Func {
-		panic("arg mus be func")
+		panic("arg must be func")
 	}
 	r, e := resovleConstructor(fnVale)
 	if e != nil {
@@ -116,14 +116,32 @@ func Provider(constructors ...any) {
 		}
 	}
 }
+
+type initGetService[T any] struct {
+	val  T
+	once sync.Once
+}
+
+var cacheInitGetService sync.Map
+
 func GetService[T any]() T {
-	if retFn, ok := getConstructor(reflect.TypeFor[T]()); ok {
-		ret, err := resovleConstructor(retFn)
-		if err != nil {
-			panic(err)
+	a, _ := cacheInitGetService.LoadOrStore(reflect.TypeFor[T](), &initGetService[T]{})
+	i := a.(*initGetService[T])
+	var err error
+	i.once.Do(func() {
+		if retFn, ok := getConstructor(reflect.TypeFor[T]()); ok {
+			ret, err := resovleConstructor(retFn)
+			if err != nil {
+				return
+			}
+			i.val = ret.Interface().(T)
+		} else {
+			err = fmt.Errorf("constructor of %s was not provide", reflect.TypeFor[T]().String())
 		}
-		return ret.Interface().(T)
-	} else {
-		panic(fmt.Sprintf("constructor of %s was not provide", reflect.TypeFor[T]().String()))
+	})
+	if err != nil {
+		panic(err)
 	}
+	return i.val
+
 }
