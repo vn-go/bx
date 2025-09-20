@@ -105,3 +105,10 @@ func NewIns[T any](fn func() (T, error)) (T, error) {
 	return fn()
 
 }
+func IsNull[T any](val *T, defVal T) T {
+	if val != nil {
+		return *val
+	} else {
+		return defVal
+	}
+}
