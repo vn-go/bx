@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"runtime"
 	"sync"
 )
 
@@ -116,11 +117,22 @@ func (d *Wire[T]) resolveMethod(fn reflect.Value) (reflect.Value, error) {
 				}
 				panic(err)
 			}
-			args[i] = r
+			if r.Kind() == reflect.Ptr && fn.Type().In(i).Kind() == reflect.Struct {
+				args[i] = r.Elem()
+			} else {
+				args[i] = r
+			}
+
 		} else {
+			pc := fn.Pointer()
+			// từ PC -> runtime.Func
+			funcInfo := runtime.FuncForPC(pc)
+			if funcInfo != nil {
+				fmt.Println("Function name:", funcInfo.Name())
+			}
 			retErr := &resolveMethodError{
 				typ: typ,
-				msg: fmt.Sprintf("constructor of %s was not found", typ.String()),
+				msg: fmt.Sprintf("inject args[%d] of func %s,inject constructor of %s was not found", i, funcInfo.Name(), typ.String()),
 			}
 			return reflect.Value{}, retErr
 
