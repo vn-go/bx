@@ -1,0 +1,158 @@
+package bx
+
+import (
+	"errors"
+	"fmt"
+	"reflect"
+	"sync"
+)
+
+type ctorKey struct {
+	masterType reflect.Type
+	ctorType   reflect.Type
+}
+
+func (c *ctorKey) String() string {
+	return c.masterType.String() + "/" + c.ctorType.String()
+}
+
+var diCtorsMap map[ctorKey]reflect.Value = make(map[ctorKey]reflect.Value)
+
+type Wire[T any] struct {
+	Error error
+}
+type initDiProvider[T any] struct {
+	val  Wire[T]
+	once sync.Once
+}
+
+var cacheInitDiProvider sync.Map
+
+func (d *Wire[T]) Provider(ctors ...any) *Wire[T] {
+	a, _ := cacheInitDiProvider.LoadOrStore(reflect.TypeFor[T](), &initDiProvider[T]{})
+	i := a.(*initDiProvider[T])
+	i.once.Do(func() {
+		i.val = Wire[T]{}
+		i.val.provider(ctors...)
+
+	})
+	return d
+
+}
+
+func (d *Wire[T]) provider(ctors ...any) {
+
+	for i, ctor := range ctors {
+		fnVal := reflect.ValueOf(ctor)
+		if fnVal.Kind() != reflect.Func {
+			panic(fmt.Sprintf("arg %d must be func", i))
+		}
+		if fnVal.Type().NumOut() == 0 {
+			panic(fmt.Sprintf("arg %d must be func and must return instance of object", i))
+		}
+		key := ctorKey{
+			masterType: reflect.TypeFor[T](),
+			ctorType:   fnVal.Type().Out(0),
+		}
+
+		diCtorsMap[key] = fnVal
+
+	}
+}
+
+type initDiGet[T any] struct {
+	val  T
+	once sync.Once
+}
+
+var cacheInitDIGet sync.Map
+
+func (d *Wire[T]) resolveMethod(fn reflect.Value) (reflect.Value, error) {
+	args := make([]reflect.Value, fn.Type().NumIn())
+	masterType := reflect.TypeFor[T]()
+	for i := 0; i < fn.Type().NumIn(); i++ {
+		typ := fn.Type().In(i)
+		key := ctorKey{
+			masterType: masterType,
+			ctorType:   typ,
+		}
+
+		if fnOfTyp, ok := diCtorsMap[key]; ok {
+			r, err := d.resolveMethod(fnOfTyp)
+			if err != nil {
+				panic(err)
+			}
+			args[i] = r
+		}
+	}
+	r := fn.Call(args)
+	if len(r) == 2 {
+		if r[1].Interface() != nil {
+			if ex, ok := r[1].Interface().(error); ok {
+				return reflect.Value{}, ex
+			}
+		} else {
+			return r[1], nil
+		}
+	} else {
+		return r[0], nil
+	}
+	return reflect.Value{}, errors.New("invalid constructor")
+
+}
+func (d *Wire[T]) Get() T {
+	typ := reflect.TypeFor[T]()
+	a, _ := cacheInitDIGet.LoadOrStore(typ, &initDiGet[T]{})
+	i := a.(*initDiGet[T])
+	masterType := reflect.TypeFor[T]()
+	i.once.Do(func() {
+		typVal := reflect.New(typ)
+		ptrTyp := reflect.TypeFor[*T]()
+		for i := 0; i < ptrTyp.NumMethod(); i++ {
+			if ptrTyp.Method(i).Name == "New" {
+				ptrTyp.Method(i).Func.Call([]reflect.Value{typVal})
+			}
+		}
+		for i := 0; i < typVal.Elem().NumField(); i++ {
+			field := typVal.Elem().Field(i)
+
+			key := ctorKey{
+				masterType: masterType,
+				ctorType:   field.Type(),
+			}
+
+			if fn, ok := diCtorsMap[key]; ok {
+				val, err := d.resolveMethod(fn)
+				if err != nil {
+					errMsg := fmt.Sprintf("constructor of field %s of %s is error :\n%s", typ.Field(i).Name, typ.String(), err.Error())
+					panic(errMsg)
+				}
+				field.Set(val)
+			}
+		}
+		i.val = typVal.Elem().Interface().(T)
+	})
+	return i.val
+}
+func (d *Wire[T]) GetPtr() *T {
+	ret := d.Get()
+	return &ret
+}
+
+type initWireThenGet[T any] struct {
+	val  *T
+	once sync.Once
+}
+
+var cacheInitWireThenGet sync.Map
+
+func (d *Wire[T]) WireThenGet(ctors ...any) *T {
+	a, _ := cacheContainerGet.LoadOrStore(reflect.TypeFor[T](), &initWireThenGet[T]{})
+	i := a.(*initWireThenGet[T])
+	i.once.Do(func() {
+		d.provider(ctors...)
+		ret := d.Get()
+		i.val = &ret
+	})
+	return i.val
+}
