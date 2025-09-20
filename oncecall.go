@@ -40,6 +40,9 @@ func OnceCall[TService any, TResult any](fnName string, fn func() (TResult, erro
 	onceCall.Once.Do(func() {
 		onceCall.Item.Val, onceCall.Item.Err = fn()
 	})
+	if onceCall.Item.Err != nil {
+		cacheOnceCall.Delete(key)
+	}
 
 	return onceCall.Item.Val, onceCall.Item.Err
 }
