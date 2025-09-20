@@ -19,9 +19,18 @@ type initOnceCall[T any] struct {
 var cacheOnceCall sync.Map // map[reflect.Type]*initOnceCall[T]
 type oneCallKey struct {
 	serviceType reflect.Type
+	typ         reflect.Type
 	funcName    string
 }
 
+func OnceCallDelete[TService any, TResult any](fnName string) {
+	key := oneCallKey{
+		serviceType: reflect.TypeFor[TService](),
+		funcName:    fnName,
+		typ:         reflect.TypeFor[TResult](),
+	}
+	cacheOnceCall.Delete(key)
+}
 func OnceCall[TService any, TResult any](fnName string, fn func() (TResult, error)) (TResult, error) {
 	serviceType := reflect.TypeFor[TService]()
 	if serviceType.Kind() != reflect.Struct {
@@ -33,6 +42,7 @@ func OnceCall[TService any, TResult any](fnName string, fn func() (TResult, erro
 	key := oneCallKey{
 		serviceType: serviceType,
 		funcName:    fnName,
+		typ:         reflect.TypeFor[TResult](),
 	}
 	actual, _ := cacheOnceCall.LoadOrStore(key, &initOnceCall[TResult]{})
 	onceCall := actual.(*initOnceCall[TResult])
