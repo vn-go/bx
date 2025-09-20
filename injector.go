@@ -168,10 +168,14 @@ func (d *Wire[T]) Get() T {
 		}
 		for i := 0; i < typVal.Elem().NumField(); i++ {
 			field := typVal.Elem().Field(i)
+			ft := field.Type()
+			if ft.Kind() == reflect.Ptr {
+				ft = ft.Elem()
+			}
 
 			key := ctorKey{
 				masterType: masterType,
-				ctorType:   field.Type(),
+				ctorType:   ft,
 			}
 
 			if fn, ok := diCtorsMap[key]; ok {
