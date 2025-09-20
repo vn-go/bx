@@ -18,6 +18,7 @@ func (c *ctorKey) String() string {
 }
 
 var diCtorsMap map[ctorKey]reflect.Value = make(map[ctorKey]reflect.Value)
+var cacheResolevValue map[ctorKey]reflect.Value = make(map[ctorKey]reflect.Value)
 
 type Wire[T any] struct {
 	Error error
@@ -93,7 +94,24 @@ func (e *resolveMethodError) Error() string {
 
 }
 
-func (d *Wire[T]) resolveMethod(fn reflect.Value) (reflect.Value, error) {
+type initResolveMethod struct {
+	val  reflect.Value
+	err  error
+	once sync.Once
+}
+
+var cacheInitResolveMethod sync.Map
+
+func (d *Wire[T]) resolveMethod(key ctorKey, fn reflect.Value) (reflect.Value, error) {
+	a, _ := cacheInitResolveMethod.LoadOrStore(key, &initResolveMethod{})
+	i := a.(*initResolveMethod)
+	i.once.Do(func() {
+		i.val, i.err = d.resolveMethodNoCache(key, fn)
+	})
+	return i.val, i.err
+}
+func (d *Wire[T]) resolveMethodNoCache(key ctorKey, fn reflect.Value) (reflect.Value, error) {
+
 	args := make([]reflect.Value, fn.Type().NumIn())
 	masterType := reflect.TypeFor[T]()
 	for i := 0; i < fn.Type().NumIn(); i++ {
@@ -107,7 +125,7 @@ func (d *Wire[T]) resolveMethod(fn reflect.Value) (reflect.Value, error) {
 		}
 
 		if fnOfTyp, ok := diCtorsMap[key]; ok {
-			r, err := d.resolveMethod(fnOfTyp)
+			r, err := d.resolveMethod(key, fnOfTyp)
 			if err != nil {
 				if ex, ok := err.(*resolveMethodError); ok {
 					return reflect.Value{}, &resolveMethodError{
@@ -177,16 +195,21 @@ func (d *Wire[T]) Get() T {
 				masterType: masterType,
 				ctorType:   ft,
 			}
-
-			if fn, ok := diCtorsMap[key]; ok {
-				val, err := d.resolveMethod(fn)
-				if err != nil {
-					msgErr := err.Error()
-					errMsg := fmt.Sprintf("constructor of field %s of %s is error :\n%s", typ.Field(i).Name, typ.String(), msgErr)
-					panic(errMsg)
-				}
+			if val, ok := cacheResolevValue[key]; ok {
 				field.Set(val)
+			} else {
+				if fn, ok := diCtorsMap[key]; ok {
+					val, err := d.resolveMethod(key, fn)
+					if err != nil {
+						msgErr := err.Error()
+						errMsg := fmt.Sprintf("constructor of field %s of %s is error :\n%s", typ.Field(i).Name, typ.String(), msgErr)
+						panic(errMsg)
+					}
+					field.Set(val)
+					cacheResolevValue[key] = val
+				}
 			}
+
 		}
 		i.val = typVal.Elem().Interface().(T)
 	})
