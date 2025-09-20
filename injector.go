@@ -50,9 +50,14 @@ func (d *Wire[T]) provider(ctors ...any) {
 		if fnVal.Type().NumOut() == 0 {
 			panic(fmt.Sprintf("arg %d must be func and must return instance of object", i))
 		}
+		typ := fnVal.Type().Out(0)
+		if typ.Kind() == reflect.Ptr {
+			typ = typ.Elem()
+		}
+
 		key := ctorKey{
 			masterType: reflect.TypeFor[T](),
-			ctorType:   fnVal.Type().Out(0),
+			ctorType:   typ,
 		}
 
 		diCtorsMap[key] = fnVal
@@ -67,11 +72,34 @@ type initDiGet[T any] struct {
 
 var cacheInitDIGet sync.Map
 
+type resolveMethodError struct {
+	typ reflect.Type
+	err error
+	msg string
+}
+
+func (e *resolveMethodError) Error() string {
+	msg := ""
+	if next, ok := e.err.(*resolveMethodError); ok {
+		msg += e.typ.String() + "<-" + next.Error()
+		return msg + e.msg
+	}
+	if e.err != nil {
+		return " " + e.msg + e.err.Error()
+	} else {
+		return e.msg
+	}
+
+}
+
 func (d *Wire[T]) resolveMethod(fn reflect.Value) (reflect.Value, error) {
 	args := make([]reflect.Value, fn.Type().NumIn())
 	masterType := reflect.TypeFor[T]()
 	for i := 0; i < fn.Type().NumIn(); i++ {
 		typ := fn.Type().In(i)
+		if typ.Kind() == reflect.Ptr {
+			typ = typ.Elem()
+		}
 		key := ctorKey{
 			masterType: masterType,
 			ctorType:   typ,
@@ -80,9 +108,22 @@ func (d *Wire[T]) resolveMethod(fn reflect.Value) (reflect.Value, error) {
 		if fnOfTyp, ok := diCtorsMap[key]; ok {
 			r, err := d.resolveMethod(fnOfTyp)
 			if err != nil {
+				if ex, ok := err.(*resolveMethodError); ok {
+					return reflect.Value{}, &resolveMethodError{
+						typ: typ,
+						err: ex,
+					}
+				}
 				panic(err)
 			}
 			args[i] = r
+		} else {
+			retErr := &resolveMethodError{
+				typ: typ,
+				msg: fmt.Sprintf("constructor of %s was not found", typ.String()),
+			}
+			return reflect.Value{}, retErr
+
 		}
 	}
 	r := fn.Call(args)
@@ -92,7 +133,7 @@ func (d *Wire[T]) resolveMethod(fn reflect.Value) (reflect.Value, error) {
 				return reflect.Value{}, ex
 			}
 		} else {
-			return r[1], nil
+			return r[0], nil
 		}
 	} else {
 		return r[0], nil
@@ -124,7 +165,8 @@ func (d *Wire[T]) Get() T {
 			if fn, ok := diCtorsMap[key]; ok {
 				val, err := d.resolveMethod(fn)
 				if err != nil {
-					errMsg := fmt.Sprintf("constructor of field %s of %s is error :\n%s", typ.Field(i).Name, typ.String(), err.Error())
+					msgErr := err.Error()
+					errMsg := fmt.Sprintf("constructor of field %s of %s is error :\n%s", typ.Field(i).Name, typ.String(), msgErr)
 					panic(errMsg)
 				}
 				field.Set(val)

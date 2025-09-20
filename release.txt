@@ -108,3 +108,9 @@ git commit -m "release"
 git tag -a v1.0.17 -m "release"
 git push origin v1.0.17
 git push origin --tags
+---
+git add .
+git commit -m "release"
+git tag -a v1.0.18 -m "release"
+git push origin v1.0.18
+git push origin --tags
