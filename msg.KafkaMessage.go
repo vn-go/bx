@@ -56,8 +56,10 @@ func (k *KafkaMessageBus) Publish(ctx context.Context, topic string, msg *messag
 }
 
 type initKafkaMessageBusSubscribe struct {
-	once sync.Once
-	err  error
+	once   sync.Once
+	err    error
+	cancel context.CancelFunc
+	ctx    context.Context
 }
 
 var cacheInitKafkaMessageBusSubscribe sync.Map
@@ -65,22 +67,75 @@ var cacheInitKafkaMessageBusSubscribe sync.Map
 func (k *KafkaMessageBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
 	a, _ := cacheInitKafkaMessageBusSubscribe.LoadOrStore(topic, &initKafkaMessageBusSubscribe{})
 	i := a.(*initKafkaMessageBusSubscribe)
+
+	// Sử dụng sync.Once để đảm bảo chỉ có một goroutine lắng nghe được tạo
 	i.once.Do(func() {
+		// Subscribe một lần duy nhất
 		messages, err := k.subscriber.Subscribe(ctx, topic)
 		if err != nil {
-			i.err = err
+			i.err = err // Lưu lỗi để trả về cho người gọi
 			return
 		}
 
+		// Khởi động goroutine xử lý tin nhắn
 		go func() {
-			for msg := range messages {
-				if err := handler(msg); err != nil {
-					k.logger.Error("handler error", err, nil)
-					msg.Nack()
-				} else {
-					msg.Ack()
+			defer k.logger.Info("subscriber for topic "+topic+" stopped", nil)
+
+			for {
+				select {
+				case msg, ok := <-messages:
+					if !ok {
+						// Kênh tin nhắn bị đóng, thoát
+						return
+					}
+					if err := handler(msg); err != nil {
+						k.logger.Error("handler error", err, nil)
+						msg.Nack()
+					} else {
+						msg.Ack()
+					}
+				case <-ctx.Done():
+					// Context bị hủy, thoát một cách an toàn
+					return
 				}
 			}
+		}()
+	})
+
+	if i.err != nil {
+		cacheInitKafkaMessageBusSubscribe.Delete(topic)
+		return i.err
+	}
+
+	return nil
+}
+func (k *KafkaMessageBus) Subscribe1(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+	a, _ := cacheInitKafkaMessageBusSubscribe.LoadOrStore(topic, &initKafkaMessageBusSubscribe{})
+	i := a.(*initKafkaMessageBusSubscribe)
+	subCtx, cancel := context.WithCancel(ctx)
+	i.ctx, i.cancel = subCtx, cancel
+	// messages, _ := k.subscriber.Subscribe(subCtx, topic)
+	i.once.Do(func() {
+
+		go func() { //ROI VAO DAY XU LY , SAU DO KG DOC LAI NUA
+			subCtx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			for {
+				messages, err := k.subscriber.Subscribe(subCtx, topic)
+				if err != nil {
+					k.logger.Error("cannot subscribe", err, nil)
+					return
+				}
+				for msg := range messages {
+					if err := handler(msg); err != nil {
+						k.logger.Error("handler error", err, nil)
+						msg.Nack()
+					} else {
+						msg.Ack()
+					}
+				}
+			}
+
 		}()
 	})
 
