@@ -168,3 +168,9 @@ git commit -m "support new RedisMessageBus func"
 git tag -a v1.0.27 -m "support new RedisMessageBus func"
 git push origin v1.0.27
 git push origin --tags
+---
+git add .
+git commit -m "fix redis message bus"
+git tag -a v1.0.28 -m "fix redis message bus"
+git push origin v1.0.28
+git push origin --tags

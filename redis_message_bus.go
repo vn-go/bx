@@ -2,6 +2,7 @@ package bx
 
 import (
 	"context"
+	"sync"
 
 	"github.com/ThreeDotsLabs/watermill"
 	"github.com/ThreeDotsLabs/watermill-redisstream/pkg/redisstream"
@@ -47,22 +48,47 @@ func (r *redisMessageBus) Publish(ctx context.Context, topic string, msg *messag
 	return r.publisher.Publish(topic, msg)
 }
 
-func (r *redisMessageBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
-	messages, err := r.subscriber.Subscribe(ctx, topic)
-	if err != nil {
-		return err
-	}
+type initRedisSubscribe struct {
+	once sync.Once
 
-	go func() {
-		for msg := range messages {
-			if err := handler(msg); err != nil {
-				msg.Nack()
-			} else {
-				msg.Ack()
-			}
+	err error
+}
+
+var cacheInitRedisSubscribe sync.Map
+
+func (r *redisMessageBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+	a, _ := cacheInitRedisSubscribe.LoadOrStore(topic, &initRedisSubscribe{}) //<-- makesure each topic has go routine fot it self
+	i := a.(*initRedisSubscribe)
+	i.once.Do(func() {
+		messages, err := r.subscriber.Subscribe(ctx, topic)
+		if err != nil {
+			i.err = err
+			return
 		}
-	}()
-	return nil
+
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case msg, ok := <-messages:
+					if !ok {
+						return
+					}
+					if err := handler(msg); err != nil {
+						msg.Nack()
+					} else {
+						msg.Ack()
+					}
+				}
+			}
+		}()
+
+	})
+	if i.err != nil {
+		cacheInitRedisSubscribe.Delete(topic)
+	}
+	return i.err
 }
 
 func (r *redisMessageBus) Close() error {

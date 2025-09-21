@@ -219,6 +219,7 @@ func (s *broker) Close(service any) error {
 	return nil
 }
 func (s *broker) CloseAll() {
+	s.bus.Close()
 	cacheInitBrokerServiceWatch.Range(func(_, v any) bool {
 		i := v.(*initBrokerServiceWatch)
 		if i.cancel != nil {
