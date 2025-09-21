@@ -186,3 +186,9 @@ git commit -m "fix rabbitMG message bus"
 git tag -a v1.0.30 -m "fix rabbitMG message bus"
 git push origin v1.0.30
 git push origin --tags
+---
+git add .
+git commit -m "fix rabbitMG message bus"
+git tag -a v1.0.31 -m "fix rabbitMG message bus"
+git push origin v1.0.31
+git push origin --tags

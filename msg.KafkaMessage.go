@@ -2,6 +2,7 @@ package bx
 
 import (
 	"context"
+	"sync"
 
 	//"github.com/Shopify/sarama"
 	"github.com/Shopify/sarama"
@@ -54,21 +55,25 @@ func (k *KafkaMessageBus) Publish(ctx context.Context, topic string, msg *messag
 	return k.publisher.Publish(topic, msg)
 }
 
-func (k *KafkaMessageBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
-	messages, err := k.subscriber.Subscribe(ctx, topic)
-	if err != nil {
-		return err
-	}
+type initKafkaMessageBusSubscribe struct {
+	once sync.Once
+	err  error
+}
 
-	go func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case msg, ok := <-messages:
-				if !ok {
-					return
-				}
+var cacheInitKafkaMessageBusSubscribe sync.Map
+
+func (k *KafkaMessageBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+	a, _ := cacheInitKafkaMessageBusSubscribe.LoadOrStore(topic, &initKafkaMessageBusSubscribe{})
+	i := a.(*initKafkaMessageBusSubscribe)
+	i.once.Do(func() {
+		messages, err := k.subscriber.Subscribe(ctx, topic)
+		if err != nil {
+			i.err = err
+			return
+		}
+
+		go func() {
+			for msg := range messages {
 				if err := handler(msg); err != nil {
 					k.logger.Error("handler error", err, nil)
 					msg.Nack()
@@ -76,14 +81,28 @@ func (k *KafkaMessageBus) Subscribe(ctx context.Context, topic string, handler f
 					msg.Ack()
 				}
 			}
-		}
-	}()
+		}()
+	})
+
+	if i.err != nil {
+		cacheInitKafkaMessageBusSubscribe.Delete(topic)
+		return i.err
+	}
 	return nil
 }
 
-func (k *KafkaMessageBus) Close() error {
-	if err := k.publisher.Close(); err != nil {
+//	func (k *KafkaMessageBus) Close() error {
+//		if err := k.publisher.Close(); err != nil {
+//			return err
+//		}
+//		return k.subscriber.Close()
+//	}
+func (r *KafkaMessageBus) Close() error {
+	if err := r.publisher.Close(); err != nil {
 		return err
 	}
-	return k.subscriber.Close()
+	if err := r.subscriber.Close(); err != nil {
+		return err
+	}
+	return nil
 }

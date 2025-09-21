@@ -180,6 +180,38 @@ type initBrokerServiceWatch struct {
 var cacheInitBrokerServiceWatch sync.Map
 
 func (s *broker) Watch(service any, dataType any, msg string, fn func(data any) error) {
+	// i.ctx, i.cancel = context.WithCancel(context.Background())
+	// i.wg.Add(1)
+	typ := reflect.TypeOf(dataType)
+	if typ.Kind() == reflect.Ptr {
+		typ = typ.Elem()
+	}
+	topic := s.createKeyTopicService(service, typ)
+	err := s.bus.Subscribe(context.Background(), topic, func(dataMsg *message.Message) error {
+		dataType := reflect.TypeOf(dataType)
+		if dataType.Kind() == reflect.Ptr {
+			dataType = dataType.Elem()
+		}
+		if data, msgReceiver, err, found := s.msgDeserialize(service, dataMsg, dataType); found {
+			if err != nil {
+				return err
+			}
+			if msgReceiver == msg {
+				err = fn(data)
+				if err != nil {
+					return err
+				}
+			}
+		}
+
+		return nil
+	})
+	if err != nil {
+		fmt.Println(err)
+	}
+
+}
+func (s *broker) Watch1(service any, dataType any, msg string, fn func(data any) error) {
 	a, _ := cacheInitBrokerServiceWatch.LoadOrStore(service, &initBrokerServiceWatch{})
 	i := a.(*initBrokerServiceWatch)
 	i.once.Do(func() {
