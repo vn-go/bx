@@ -174,3 +174,9 @@ git commit -m "fix redis message bus"
 git tag -a v1.0.28 -m "fix redis message bus"
 git push origin v1.0.28
 git push origin --tags
+---
+git add .
+git commit -m "fix rabbitMG message bus"
+git tag -a v1.0.29 -m "fix rabbitMG message bus"
+git push origin v1.0.29
+git push origin --tags

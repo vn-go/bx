@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"sync"
 	"time"
 
 	"github.com/ThreeDotsLabs/watermill"
@@ -134,28 +135,52 @@ func (b *rabbitMQBus) Publish(ctx context.Context, topic string, msg *message.Me
 	return b.publisher.Publish(topic, msg)
 }
 
-func (b *rabbitMQBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
-	msgs, err := b.subscriber.Subscribe(ctx, topic)
-	if err != nil {
-		return err
-	}
-
-	go func() {
-		for msg := range msgs {
-			if err := handler(msg); err != nil {
-				if ok := msg.Nack(); !ok {
-					log.Printf("[RABBIT SUB] Nack error")
-				}
-			} else {
-				if ok := msg.Ack(); !ok {
-					log.Printf("[RABBIT SUB] Ack error")
-				}
-			}
-		}
-	}()
-	return nil
+type initRabbitMQBusSubscribe struct {
+	once sync.Once
+	err  error
 }
 
+var cacheInitRabbitMQBusSubscribe sync.Map
+
+func (b *rabbitMQBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
+	a, _ := cacheInitRabbitMQBusSubscribe.LoadOrStore(topic, &initRabbitMQBusSubscribe{})
+	i := a.(*initRabbitMQBusSubscribe)
+
+	i.once.Do(func() {
+		msgs, err := b.subscriber.Subscribe(ctx, topic)
+		if err != nil {
+			i.err = err
+			return
+		}
+
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case msg, ok := <-msgs:
+					if !ok {
+						return
+					}
+					if err := handler(msg); err != nil {
+						if ok := msg.Nack(); !ok {
+							log.Printf("[RABBIT SUB] Nack error")
+						}
+					} else {
+						if ok := msg.Ack(); !ok {
+							log.Printf("[RABBIT SUB] Ack error")
+						}
+					}
+				}
+			}
+		}()
+	})
+
+	if i.err != nil {
+		cacheInitRabbitMQBusSubscribe.Delete(topic)
+	}
+	return i.err
+}
 func (b *rabbitMQBus) Close() error {
 	if err := b.publisher.Close(); err != nil {
 		return err
