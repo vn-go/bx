@@ -2,6 +2,8 @@ package bx
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"reflect"
@@ -81,6 +83,14 @@ func (s *broker) createStructFromType(typ reflect.Type) reflect.Type {
 
 var cacheGetTopic sync.Map
 
+type initBrokerHasKey struct {
+	val  string
+	once sync.Once
+}
+
+var cacheInitBrokerHasKey sync.Map
+var cacheRestore map[string]string
+
 func (s *broker) createKeyTopicService(service any, typ reflect.Type) string {
 	key := topiceKey{
 		service: service,
@@ -94,7 +104,9 @@ func (s *broker) createKeyTopicService(service any, typ reflect.Type) string {
 			typOfSvc = typOfSvc.Elem()
 		}
 		i.val = s.prefixTopic + "://" + typ.String() + "/" + typ.PkgPath() + "@" + typOfSvc.String() + "/" + typOfSvc.PkgPath()
-		//serviceMap[i.val] = service
+		h := sha1.New()
+		h.Write([]byte(i.val))
+		i.val = "topic-" + hex.EncodeToString(h.Sum(nil)) // topic- + hash
 	})
 	return i.val
 }
