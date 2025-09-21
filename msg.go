@@ -60,3 +60,11 @@ func (msg *msgType) NewInMemoryBus() MessageBus {
 	})
 	return init.val
 }
+func (msg *msgType) NewRedisMessage(redisAddr, consumerGroup string) (MessageBus, error) {
+	actually, _ := cacheMessageBus.LoadOrStore("NewRedisMessage/"+redisAddr+"/"+consumerGroup, &initMessageBus{})
+	init := actually.(*initMessageBus)
+	init.once.Do(func() {
+		init.val, init.err = newRedisMessageBus(redisAddr, consumerGroup)
+	})
+	return init.val, init.err
+}

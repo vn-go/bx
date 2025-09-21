@@ -162,3 +162,9 @@ git commit -m "support new broker func"
 git tag -a v1.0.26 -m "support new broker func"
 git push origin v1.0.26
 git push origin --tags
+---
+git add .
+git commit -m "support new RedisMessageBus func"
+git tag -a v1.0.27 -m "support new RedisMessageBus func"
+git push origin v1.0.27
+git push origin --tags

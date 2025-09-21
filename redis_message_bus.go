@@ -42,24 +42,6 @@ func newRedisPublisher(redisAddr string, logger watermill.LoggerAdapter) (*redis
 	pub, err := redisstream.NewPublisher(config, logger)
 	return pub, err
 }
-func NewRedisMessageBus(redisAddr string, consumerGroup string) (*redisMessageBus, error) {
-	logger := watermill.NewStdLogger(false, false)
-	pub, err := newRedisPublisher(redisAddr, logger)
-	if err != nil {
-		return nil, err
-	}
-
-	sub, err := newRedisSubscriber(redisAddr, logger)
-	if err != nil {
-		return nil, err
-	}
-
-	return &redisMessageBus{
-		publisher:  pub,
-		subscriber: sub,
-		logger:     logger,
-	}, nil
-}
 
 func (r *redisMessageBus) Publish(ctx context.Context, topic string, msg *message.Message) error {
 	return r.publisher.Publish(topic, msg)
@@ -91,4 +73,22 @@ func (r *redisMessageBus) Close() error {
 		return err
 	}
 	return nil
+}
+func newRedisMessageBus(redisAddr string, consumerGroup string) (*redisMessageBus, error) {
+	logger := watermill.NewStdLogger(false, false)
+	pub, err := newRedisPublisher(redisAddr, logger)
+	if err != nil {
+		return nil, err
+	}
+
+	sub, err := newRedisSubscriber(redisAddr, logger)
+	if err != nil {
+		return nil, err
+	}
+
+	return &redisMessageBus{
+		publisher:  pub,
+		subscriber: sub,
+		logger:     logger,
+	}, nil
 }
