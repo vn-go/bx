@@ -150,3 +150,9 @@ git commit -m "release"
 git tag -a v1.0.24 -m "release"
 git push origin v1.0.24
 git push origin --tags
+---
+git add .
+git commit -m "support broker"
+git tag -a v1.0.25 -m "support broker"
+git push origin v1.0.25
+git push origin --tags
