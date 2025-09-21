@@ -228,7 +228,7 @@ func (s *broker) CloseAll() {
 		return true
 	})
 }
-func newBrokerService(prefixTopic string, bus MessageBus) Broker {
+func NewBrokerService(prefixTopic string, bus MessageBus) Broker {
 
 	return &broker{
 		bus:         bus,

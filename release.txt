@@ -156,3 +156,9 @@ git commit -m "support broker"
 git tag -a v1.0.25 -m "support broker"
 git push origin v1.0.25
 git push origin --tags
+---
+git add .
+git commit -m "support new broker func"
+git tag -a v1.0.26 -m "support new broker func"
+git push origin v1.0.26
+git push origin --tags
