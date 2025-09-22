@@ -18,7 +18,7 @@ type KafkaMessageBus struct {
 }
 
 func newKafkaMessageBus(brokers []string) (*KafkaMessageBus, error) {
-	logger := watermill.NewStdLogger(false, false)
+	logger := watermill.NewStdLogger(true, true)
 
 	pub, err := kafka.NewPublisher(
 		kafka.PublisherConfig{
@@ -89,10 +89,8 @@ func (k *KafkaMessageBus) Subscribe(ctx context.Context, topic string, handler f
 						return
 					}
 					if err := handler(msg); err != nil {
-						k.logger.Error("handler error", err, nil)
-						msg.Nack()
-					} else {
-						msg.Ack()
+						k.logger.Error(topic, err, nil)
+
 					}
 				case <-ctx.Done():
 					// Context bị hủy, thoát một cách an toàn

@@ -21,10 +21,11 @@ type natsBus struct {
 	publisher  *nats2.Publisher
 	subscriber *nats2.Subscriber
 	natsURL    string
+	logger     watermill.LoggerAdapter
 }
 
 func newNatsBus(natsURL, queueGroup string) (*natsBus, error) {
-	logger := watermill.NewStdLogger(false, false)
+	logger := watermill.NewStdLogger(true, true)
 
 	pub, err := nats2.NewPublisher(nats2.PublisherConfig{
 		URL:       natsURL,
@@ -52,6 +53,7 @@ func newNatsBus(natsURL, queueGroup string) (*natsBus, error) {
 		publisher:  pub,
 		subscriber: sub,
 		natsURL:    natsURL,
+		logger:     logger,
 	}, nil
 }
 
@@ -86,12 +88,12 @@ func (b *natsBus) Subscribe(ctx context.Context, topic string, handler func(msg 
 	i := a.(*initNatsBusSubscribe)
 	i.once.Do(func() {
 		// makesure stream is ready before subscribe
-		streamName := streamNameFromTopic(topic)
-		subject := topic
-		if err := setupStream(b.natsURL, streamName, subject); err != nil {
-			i.err = err
-			return
-		}
+		// streamName := streamNameFromTopic(topic)
+		// subject := topic
+		// if err := setupStream(b.natsURL, streamName, subject); err != nil {
+		// 	i.err = err
+		// 	return
+		// }
 
 		msgs, err := b.subscriber.Subscribe(ctx, topic)
 		if err != nil {
@@ -109,8 +111,8 @@ func (b *natsBus) Subscribe(ctx context.Context, topic string, handler func(msg 
 						return
 					}
 					if err := handler(m); err != nil {
-						// handler báo lỗi -> Nack để broker redeliver
-						_ = m.Nack()
+						b.logger.Error(topic, err, nil)
+
 					} else {
 						// handler OK -> Ack xác nhận
 						_ = m.Ack()

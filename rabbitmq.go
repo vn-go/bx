@@ -3,7 +3,6 @@ package bx
 import (
 	"context"
 	"fmt"
-	"log"
 	"sync"
 	"time"
 
@@ -26,6 +25,7 @@ import (
 type rabbitMQBus struct {
 	publisher  *amqp.Publisher
 	subscriber *amqp.Subscriber
+	loger      watermill.LoggerAdapter
 }
 
 func GenerateNameConstant(topic string) string {
@@ -128,6 +128,7 @@ func newRabbitMQBus(amqpURL, exchangeName, queueName string) (*rabbitMQBus, erro
 	return &rabbitMQBus{
 		publisher:  pub,
 		subscriber: sub,
+		loger:      watermill.NewStdLogger(true, true),
 	}, nil
 }
 
@@ -163,13 +164,7 @@ func (b *rabbitMQBus) Subscribe(ctx context.Context, topic string, handler func(
 						return
 					}
 					if err := handler(msg); err != nil {
-						if ok := msg.Nack(); !ok {
-							log.Printf("[RABBIT SUB] Nack error")
-						}
-					} else {
-						if ok := msg.Ack(); !ok {
-							log.Printf("[RABBIT SUB] Ack error")
-						}
+						b.loger.Error(topic, err, nil)
 					}
 				}
 			}

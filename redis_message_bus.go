@@ -76,9 +76,7 @@ func (r *redisMessageBus) Subscribe(ctx context.Context, topic string, handler f
 						return
 					}
 					if err := handler(msg); err != nil {
-						msg.Nack()
-					} else {
-						msg.Ack()
+						r.logger.Error(topic, err, nil)
 					}
 				}
 			}
