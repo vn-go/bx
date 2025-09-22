@@ -29,7 +29,7 @@ type Broker interface {
 	//@msg: example insert/user. update/user,...
 	//@data: ant
 	Publish(ctx context.Context, msg string, data any) error
-	Subcribe(msg string, dataType any, fn func(data any) error) error
+	Subcribe(msg string, dataType any, fn func(ctx context.Context, data any) error) error
 	CreateTopic(msg string, data any) string
 	Close(service any) error
 	CloseAll()
@@ -67,12 +67,13 @@ type initBrokerSubcribe struct {
 
 var initBrokerSubcribeMap sync.Map
 
-func (b *broker) Subcribe(msg string, dataType any, fn func(data any) error) error {
+func (b *broker) Subcribe(msg string, dataType any, fn func(ctx context.Context, data any) error) error {
 	topic := b.CreateTopic(msg, dataType)
 
 	a, _ := initBrokerSubcribeMap.LoadOrStore(topic, &initBrokerSubcribe{})
 	i := a.(*initBrokerSubcribe)
 	i.once.Do(func() {
+		ctx := context.Background()
 		i.err = b.Bus.Subscribe(context.Background(), topic, func(msg *message.Message) error {
 
 			typ := reflect.TypeOf(dataType)
@@ -88,7 +89,7 @@ func (b *broker) Subcribe(msg string, dataType any, fn func(data any) error) err
 			if err != nil {
 				return err
 			} else {
-				return fn(val.Interface())
+				return fn(ctx, val.Interface())
 
 			}
 		})

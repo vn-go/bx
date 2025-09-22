@@ -82,7 +82,7 @@ type initNatsBusSubscribe struct {
 var initNatsBusSubscribeMap sync.Map
 
 func (b *natsBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
-	a, _ := initBrokerSubcribeMap.LoadOrStore(topic, &initNatsBusSubscribe{})
+	a, _ := initNatsBusSubscribeMap.LoadOrStore(topic, &initNatsBusSubscribe{})
 	i := a.(*initNatsBusSubscribe)
 	i.once.Do(func() {
 		// makesure stream is ready before subscribe
@@ -100,15 +100,24 @@ func (b *natsBus) Subscribe(ctx context.Context, topic string, handler func(msg 
 		}
 
 		go func() {
-			for msg := range msgs {
-				if err := handler(msg); err != nil {
-					// handler báo lỗi -> Nack để broker redeliver
-					_ = msg.Nack()
-				} else {
-					// handler OK -> Ack xác nhận
-					_ = msg.Ack()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case m, ok := <-msgs:
+					if !ok {
+						return
+					}
+					if err := handler(m); err != nil {
+						// handler báo lỗi -> Nack để broker redeliver
+						_ = m.Nack()
+					} else {
+						// handler OK -> Ack xác nhận
+						_ = m.Ack()
+					}
 				}
 			}
+
 		}()
 	})
 	if i.err != nil {
