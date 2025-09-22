@@ -198,3 +198,9 @@ git commit -m "fix rabbitMG message bus"
 git tag -a v1.0.32 -m "fix rabbitMG message bus"
 git push origin v1.0.32
 git push origin --tags
+--
+git add .
+git commit -m "re-architect"
+git tag -a v1.0.33 -m "re-architect"
+git push origin v1.0.33
+git push origin --tags

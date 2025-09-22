@@ -73,34 +73,52 @@ func streamNameFromTopic(topic string) string {
 	}
 	return "DEFAULT_STREAM"
 }
+
+type initNatsBusSubscribe struct {
+	once sync.Once
+	err  error
+}
+
+var initNatsBusSubscribeMap sync.Map
+
 func (b *natsBus) Subscribe(ctx context.Context, topic string, handler func(msg *message.Message) error) error {
-	// Đảm bảo stream tồn tại trước khi subscribe
-	streamName := streamNameFromTopic(topic)
-	subject := topic
-	if err := setupStream(b.natsURL, streamName, subject); err != nil {
-		return err
-	}
+	a, _ := initBrokerSubcribeMap.LoadOrStore(topic, &initNatsBusSubscribe{})
+	i := a.(*initNatsBusSubscribe)
+	i.once.Do(func() {
+		// makesure stream is ready before subscribe
+		streamName := streamNameFromTopic(topic)
+		subject := topic
+		if err := setupStream(b.natsURL, streamName, subject); err != nil {
+			i.err = err
+			return
+		}
 
-	msgs, err := b.subscriber.Subscribe(ctx, topic)
-	if err != nil {
-		return err
-	}
+		msgs, err := b.subscriber.Subscribe(ctx, topic)
+		if err != nil {
+			i.err = err
+			return
+		}
 
-	go func() {
-		for msg := range msgs {
-			if err := handler(msg); err != nil {
-				if ok := msg.Nack(); !ok {
-					log.Printf("[NATS SUB] Nack error")
-				}
-			} else {
-				if ok := msg.Ack(); !ok {
-					log.Printf("[NATS SUB] Ack error")
+		go func() {
+			for msg := range msgs {
+				if err := handler(msg); err != nil {
+					// handler báo lỗi -> Nack để broker redeliver
+					_ = msg.Nack()
+				} else {
+					// handler OK -> Ack xác nhận
+					_ = msg.Ack()
 				}
 			}
-		}
-	}()
+		}()
+	})
+	if i.err != nil {
+		initBrokerSubcribeMap.Delete(topic)
+		return i.err
+	}
+
 	return nil
 }
+
 func (b *natsBus) Close() error {
 	if err := b.publisher.Close(); err != nil {
 		return err
