@@ -11,6 +11,19 @@ import (
 	"github.com/google/uuid"
 )
 
+type MsgItem struct {
+	data any
+}
+
+func MessageGetData[T any](msg MsgItem) *T {
+	var ret *T
+	if r, ok := msg.data.(T); ok {
+		return &r
+	}
+	return ret
+
+}
+
 type Broker interface {
 	// some service in app inform to others (even same process)
 	// This service is make contact chanel form server to server
@@ -29,7 +42,7 @@ type Broker interface {
 	//@msg: example insert/user. update/user,...
 	//@data: ant
 	Publish(ctx context.Context, msg string, data any) error
-	Subcribe(msg string, dataType any, fn func(ctx context.Context, data any) error) error
+	Subcribe(msg string, dataType any, fn func(ctx context.Context, msg MsgItem) error) error
 	CreateTopic(msg string, data any) string
 	Close(service any) error
 	CloseAll()
@@ -67,7 +80,7 @@ type initBrokerSubcribe struct {
 
 var initBrokerSubcribeMap sync.Map
 
-func (b *broker) Subcribe(msg string, dataType any, fn func(ctx context.Context, data any) error) error {
+func (b *broker) Subcribe(msg string, dataType any, fn func(ctx context.Context, msgItem MsgItem) error) error {
 	topic := b.CreateTopic(msg, dataType)
 
 	a, _ := initBrokerSubcribeMap.LoadOrStore(topic, &initBrokerSubcribe{})
@@ -89,7 +102,9 @@ func (b *broker) Subcribe(msg string, dataType any, fn func(ctx context.Context,
 			if err != nil {
 				return err
 			} else {
-				return fn(ctx, val.Interface())
+				return fn(ctx, MsgItem{
+					data: val.Interface(),
+				})
 
 			}
 		})
