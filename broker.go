@@ -22,7 +22,7 @@ func (m *MsgItem) Ack() {
 func (m *MsgItem) Nack() {
 	m.ack = false
 }
-func MessageGetData[T any](msg MsgItem) *T {
+func MessageGetData[T any](msg *MsgItem) *T {
 	var ret *T
 	if r, ok := msg.data.(T); ok {
 		return &r
