@@ -216,3 +216,9 @@ git commit -m "re-architect"
 git tag -a v1.0.35 -m "re-architect"
 git push origin v1.0.35
 git push origin --tags
+--
+git add .
+git commit -m "re-architect"
+git tag -a v1.0.36 -m "re-architect"
+git push origin v1.0.36
+git push origin --tags

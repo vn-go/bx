@@ -13,8 +13,15 @@ import (
 
 type MsgItem struct {
 	data any
+	ack  bool
 }
 
+func (m *MsgItem) Ack() {
+	m.ack = true
+}
+func (m *MsgItem) Nack() {
+	m.ack = false
+}
 func MessageGetData[T any](msg MsgItem) *T {
 	var ret *T
 	if r, ok := msg.data.(T); ok {
@@ -42,7 +49,7 @@ type Broker interface {
 	//@msg: example insert/user. update/user,...
 	//@data: ant
 	Publish(ctx context.Context, msg string, data any) error
-	Subcribe(msg string, dataType any, fn func(ctx context.Context, msg MsgItem) error) error
+	Subcribe(msg string, dataType any, fn func(ctx context.Context, msg *MsgItem) error) error
 	CreateTopic(msg string, data any) string
 	Close(service any) error
 	CloseAll()
@@ -80,7 +87,7 @@ type initBrokerSubcribe struct {
 
 var initBrokerSubcribeMap sync.Map
 
-func (b *broker) Subcribe(msg string, dataType any, fn func(ctx context.Context, msgItem MsgItem) error) error {
+func (b *broker) Subcribe(msg string, dataType any, fn func(ctx context.Context, msgItem *MsgItem) error) error {
 	topic := b.CreateTopic(msg, dataType)
 
 	a, _ := initBrokerSubcribeMap.LoadOrStore(topic, &initBrokerSubcribe{})
@@ -102,9 +109,21 @@ func (b *broker) Subcribe(msg string, dataType any, fn func(ctx context.Context,
 			if err != nil {
 				return err
 			} else {
-				return fn(ctx, MsgItem{
+				item := MsgItem{
 					data: val.Interface(),
-				})
+				}
+				err := fn(ctx, &item)
+				if err != nil {
+					return err
+				} else {
+					if item.ack {
+						msg.Ack()
+					} else {
+						msg.Nack()
+					}
+					return nil
+
+				}
 
 			}
 		})
