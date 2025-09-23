@@ -48,7 +48,7 @@ func (c *cacheType) NewMemCache(servers ...string) Cache {
 	actully, _ := cacheInitCache.LoadOrStore("NewMemCache/"+strings.Join(servers, ","), &initCache{})
 	init := actully.(*initCache)
 	init.once.Do(func() {
-		init.val = newMemCache()
+		init.val = newMemCache(servers...)
 	})
 	return init.val
 }
